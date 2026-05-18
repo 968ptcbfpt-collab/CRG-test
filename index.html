@@ -3,18 +3,232 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flappy Bird</title>
+  <title>Trading Diary</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="game-container">
-    <canvas id="gameCanvas" width="400" height="600"></canvas>
-    <div id="overlay">
-      <h1 id="title">Flappy Bird</h1>
-      <p id="message">Press Space or Tap to Start</p>
-      <p id="score-display"></p>
+  <header class="header">
+    <div class="header-left">
+      <span class="logo">&#128200; Trading Diary</span>
+    </div>
+    <button class="btn btn-primary" id="addTradeBtn">+ New Trade</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="trades">Trade Log</button>
+    <button class="tab" data-tab="analytics">Analytics</button>
+  </nav>
+
+  <!-- Dashboard Tab -->
+  <section class="tab-content active" id="tab-dashboard">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total P&amp;L</div>
+        <div class="stat-value" id="stat-pnl">$0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Win Rate</div>
+        <div class="stat-value" id="stat-winrate">0%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Trades</div>
+        <div class="stat-value" id="stat-total">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg R:R</div>
+        <div class="stat-value" id="stat-rr">0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Best Trade</div>
+        <div class="stat-value" id="stat-best">$0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Worst Trade</div>
+        <div class="stat-value" id="stat-worst">$0.00</div>
+      </div>
+    </div>
+
+    <div class="dashboard-charts">
+      <div class="chart-card">
+        <h3>Cumulative P&amp;L</h3>
+        <canvas id="pnlChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Win / Loss</h3>
+        <canvas id="winLossChart"></canvas>
+      </div>
+    </div>
+
+    <div class="recent-trades">
+      <h3>Recent Trades</h3>
+      <div id="recentTradesList"></div>
+    </div>
+  </section>
+
+  <!-- Trade Log Tab -->
+  <section class="tab-content" id="tab-trades">
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="Search symbol&#8230;" class="input" />
+      <select id="filterDirection" class="input">
+        <option value="">All Directions</option>
+        <option value="long">Long</option>
+        <option value="short">Short</option>
+      </select>
+      <select id="filterOutcome" class="input">
+        <option value="">All Outcomes</option>
+        <option value="win">Win</option>
+        <option value="loss">Loss</option>
+        <option value="breakeven">Breakeven</option>
+      </select>
+      <select id="filterStatus" class="input">
+        <option value="">All Status</option>
+        <option value="closed">Closed</option>
+        <option value="open">Open</option>
+      </select>
+    </div>
+    <div class="table-wrapper">
+      <table class="trade-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Symbol</th>
+            <th>Direction</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>Qty</th>
+            <th>P&amp;L</th>
+            <th>Strategy</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tradeTableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state hidden">
+        No trades yet. Click <strong>+ New Trade</strong> to add your first trade.
+      </div>
+    </div>
+  </section>
+
+  <!-- Analytics Tab -->
+  <section class="tab-content" id="tab-analytics">
+    <div class="analytics-grid">
+      <div class="chart-card full">
+        <h3>Monthly P&amp;L</h3>
+        <canvas id="monthlyChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>P&amp;L by Strategy</h3>
+        <canvas id="strategyChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Top Symbols</h3>
+        <canvas id="symbolChart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Add / Edit Trade Modal -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">New Trade</h2>
+        <button class="close-btn" id="closeModal">&times;</button>
+      </div>
+      <form id="tradeForm" class="modal-body">
+        <input type="hidden" id="tradeId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date *</label>
+            <input type="date" id="tradeDate" class="input" required />
+          </div>
+          <div class="form-group">
+            <label>Symbol *</label>
+            <input type="text" id="tradeSymbol" class="input" placeholder="AAPL" required />
+          </div>
+          <div class="form-group">
+            <label>Direction *</label>
+            <select id="tradeDirection" class="input" required>
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Entry Price *</label>
+            <input type="number" id="tradeEntry" class="input" step="0.0001" placeholder="0.00" required />
+          </div>
+          <div class="form-group">
+            <label>Exit Price</label>
+            <input type="number" id="tradeExit" class="input" step="0.0001" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label>Quantity *</label>
+            <input type="number" id="tradeQty" class="input" step="0.0001" placeholder="100" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Stop Loss</label>
+            <input type="number" id="tradeStopLoss" class="input" step="0.0001" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label>Take Profit</label>
+            <input type="number" id="tradeTakeProfit" class="input" step="0.0001" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="tradeStatus" class="input">
+              <option value="closed">Closed</option>
+              <option value="open">Open</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Strategy</label>
+            <input type="text" id="tradeStrategy" class="input" placeholder="Breakout, Reversal&#8230;" />
+          </div>
+          <div class="form-group">
+            <label>Tags (comma separated)</label>
+            <input type="text" id="tradeTags" class="input" placeholder="momentum, earnings" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Notes</label>
+          <textarea id="tradeNotes" class="input" rows="3"
+            placeholder="What was your thesis? What went well / wrong?"></textarea>
+        </div>
+
+        <div class="pnl-preview" id="pnlPreview"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Trade</button>
+        </div>
+      </form>
     </div>
   </div>
-  <script src="game.js"></script>
+
+  <!-- Trade Detail Modal -->
+  <div class="modal-backdrop hidden" id="detailBackdrop">
+    <div class="modal modal-detail">
+      <div class="modal-header">
+        <h2 id="detailTitle">Trade Detail</h2>
+        <button class="close-btn" id="closeDetail">&times;</button>
+      </div>
+      <div id="detailBody" class="modal-body detail-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
